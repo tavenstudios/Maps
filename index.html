@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#fafaf7">
+<title>Grove Maps · Find your way. Discover more.</title>
+<link rel="preconnect" href="https://maps.geoapify.com">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+:root{--bg:#fafaf7;--card:#fff;--ink:#202522;--mute:#66706a;--line:#e5e8e4;--green:#14804a;--soft:#e8f5ed;--red:#b3362c;--nav:calc(60px + env(safe-area-inset-bottom));--sheet-h:0px;--shadow:0 2px 12px rgba(25,40,30,.13)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent;transition:transform .12s,background-color .2s,opacity .2s}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#map{position:fixed;inset:0;background:#eef0ec}
+#top{position:fixed;z-index:20;top:calc(8px + env(safe-area-inset-top));left:10px;right:10px;max-width:440px}
+#brand{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--green);background:#fffffff0;padding:2px 9px;border-radius:8px;margin-bottom:4px}
+#bar{display:flex;align-items:center;gap:8px;height:52px;padding:0 6px 0 14px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+#q{flex:1;min-width:0;border:0;outline:0;background:none;font-size:16px}
+#qClear{padding:8px;color:var(--mute)}
+#avatar{width:38px;height:38px;border-radius:50%;background:var(--green);color:#fff;font-weight:700;flex:none}
+#chips{display:flex;gap:8px;overflow-x:auto;padding:8px 1px 6px;scrollbar-width:none}
+.chip{white-space:nowrap;padding:7px 14px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:0 1px 5px #0000000d;font-size:13px;font-weight:600}
+.chip.on{background:var(--green);border-color:var(--green);color:#fff}
+#suggest{margin-top:6px;max-height:50vh;max-height:50dvh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:4px 12px;animation:drop .18s ease}
+#top.searching #chips{display:none}
+.row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.row>.grow{flex:1;min-width:0;text-align:left}
+.row b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.muted{color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+#controls{position:fixed;z-index:10;right:10px;bottom:calc(var(--nav) + var(--sheet-h) + 14px);display:flex;flex-direction:column-reverse;flex-wrap:wrap-reverse;gap:8px;max-height:calc(100vh - var(--nav) - var(--sheet-h) - 150px);max-height:calc(100dvh - var(--nav) - var(--sheet-h) - 150px);min-height:100px;pointer-events:none}
+#controls button{pointer-events:auto;width:44px;height:44px;border-radius:13px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);display:grid;place-items:center}
+#controls #cDir{background:var(--green);border-color:var(--green);color:#fff}
+#controls button:disabled{opacity:.5}
+.has-sheet .opt,.navigating .opt{display:none!important}
+#sheet{position:fixed;z-index:15;left:0;right:0;bottom:var(--nav);max-height:52vh;max-height:52dvh;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -3px 18px #19281e22;animation:up .22s ease}
+#sheet.tall{max-height:74vh;max-height:74dvh}
+#sheet.min #body{display:none}
+#sheet.closing{animation:down .18s ease forwards}
+@keyframes up{from{transform:translateY(24px);opacity:0}}
+@keyframes down{to{transform:translateY(24px);opacity:0}}
+@keyframes drop{from{transform:translateY(-8px);opacity:0}}
+#head{display:flex;align-items:center;gap:8px;padding:8px 10px 6px 16px}
+#title{flex:1;min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#head button{padding:7px;color:var(--mute)}
+#body{overflow:auto;padding:0 16px 16px;overscroll-behavior:contain}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 15px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px;text-decoration:none;color:var(--ink)}
+.btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+.btn.danger{color:var(--red)}
+.btn.start{width:100%;padding:14px;font-size:17px;font-weight:800;letter-spacing:.08em;margin:10px 0 4px}
+.btn:disabled{opacity:.45;cursor:default}
+label{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--mute);margin:10px 0 4px}
+.field{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:16px}
+.note{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:13px;margin:10px 0}
+.seg{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}
+.card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;width:100%;text-align:left}
+.card.on{border-color:var(--green);background:var(--soft)}
+h3{font-size:13px;margin:16px 0 2px}
+#tabs{position:fixed;z-index:25;left:0;right:0;bottom:0;height:var(--nav);padding-bottom:env(safe-area-inset-bottom);display:flex;background:var(--card);border-top:1px solid var(--line)}
+#tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--mute);gap:2px}
+#tabs button.on{color:var(--green)}
+.navigating #top,.navigating #tabs,.navigating #sheet,.routing #top,.picking #top,.picking #sheet{display:none!important}
+#navTop,#navBottom{position:fixed;z-index:30;left:10px;right:10px;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:13px 16px}
+#navTop{top:calc(8px + env(safe-area-inset-top));background:var(--green);color:#fff;border:0;animation:drop .25s ease}
+#navDist{font-size:25px;font-weight:800}
+#navText{font-size:16px;font-weight:600}
+#navBottom{bottom:calc(8px + env(safe-area-inset-bottom));animation:up .25s ease}
+#navBottom .actions{margin:8px 0 0}
+#toast,#banner,#pickBar{position:fixed;z-index:60;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;border-radius:12px;padding:10px 14px;font-size:13px;box-shadow:var(--shadow)}
+#toast{bottom:calc(var(--nav) + 14px);background:var(--ink);color:#fff}
+#banner{top:42%;background:var(--card);border:1px solid var(--red);text-align:center}
+#pickBar{top:14px;background:var(--card);display:flex;align-items:center;gap:10px}
+.overlay{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;overflow:auto;padding:24px}
+.overlay form,.overlay .box{width:100%;max-width:360px}
+.overlay h1{font-size:26px;letter-spacing:-.02em;margin-bottom:6px}
+.overlay .btn{width:100%;margin-top:14px;padding:13px}
+#dialog{position:fixed;inset:0;z-index:70;background:#0006;display:grid;place-items:center;padding:24px;overflow:auto}
+#dialog>div{background:var(--card);border-radius:18px;padding:20px;width:100%;max-width:340px;animation:up .2s ease}
+#dialog h2{font-size:18px;margin-bottom:8px}
+#dialog .actions{justify-content:flex-end;margin-bottom:0}
+.tick{width:100px;height:100px;stroke:var(--green);stroke-width:3;display:block;margin:0 auto 18px}
+.tick circle,.tick path{stroke-dasharray:160;stroke-dashoffset:160;animation:draw .7s ease forwards}
+.tick path{animation-delay:.5s}
+@keyframes draw{to{stroke-dashoffset:0}}
+/* MapLibre positions markers with transform, so the pin shape is drawn on a pseudo-element */
+.pin{width:22px;height:22px;cursor:pointer}
+.pin::before{content:"";position:absolute;inset:0;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 1px 6px #0006;background:var(--pin,var(--green))}
+.dot{width:18px;height:18px;border-radius:50%;background:#1976e8;border:3px solid #fff;box-shadow:0 0 0 7px #1976e833}
+.maplibregl-ctrl-bottom-left{bottom:calc(var(--nav) + var(--sheet-h))}
+@media (min-width:760px),(orientation:landscape) and (max-height:600px){
+ #top{right:auto;width:360px}
+ #sheet,#sheet.tall{left:10px;right:auto;width:360px;max-height:calc(100vh - var(--nav) - 90px);max-height:calc(100dvh - var(--nav) - 90px);border-radius:16px 16px 0 0}
+ .routing #sheet{max-height:calc(100dvh - var(--nav) - 10px)}
+ .has-sheet #chips{display:none}
+ #controls{bottom:calc(var(--nav) + 14px);max-height:calc(100dvh - var(--nav) - 30px)}
+ .maplibregl-ctrl-bottom-left{bottom:var(--nav);left:380px}
+ #navTop,#navBottom{right:auto;width:360px}
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Map"></div>
+
+<header id="top">
+  <span id="brand">GROVE MAPS</span>
+  <div id="bar">
+    <span data-icon="search"></span>
+    <input id="q" type="search" placeholder="Search places and addresses" autocomplete="off" aria-label="Search places and addresses">
+    <button id="qClear" data-icon="close" aria-label="Clear search" hidden></button>
+    <button id="avatar" aria-label="Profile">G</button>
+  </div>
+  <div id="suggest" hidden></div>
+  <div id="chips"></div>
+</header>
+
+<div id="controls">
+  <button id="cDir" class="opt" data-icon="route" aria-label="Directions"></button>
+  <button id="cLocate" data-icon="locate" aria-label="Current location"></button>
+  <button id="cOut" class="opt" data-icon="minus" aria-label="Zoom out"></button>
+  <button id="cIn" class="opt" data-icon="plus" aria-label="Zoom in"></button>
+  <button id="cCompass" data-icon="compass" aria-label="Reset to north"></button>
+  <button id="cLayers" data-icon="layers" aria-label="Map layers"></button>
+  <button id="cFull" class="opt" data-icon="full" aria-label="Full screen"></button>
+</div>
+
+<section id="sheet" hidden>
+  <div id="head">
+    <h2 id="title"></h2>
+    <button id="sMin" data-icon="chevron" aria-label="Minimise or expand panel"></button>
+    <button id="sClose" data-icon="close" aria-label="Close panel"></button>
+  </div>
+  <div id="body"></div>
+</section>
+
+<nav id="tabs">
+  <button data-tab="explore" data-icon="explore" class="on">Explore</button>
+  <button data-tab="saved" data-icon="save">Saved</button>
+  <button data-tab="contribute" data-icon="add">Contribute</button>
+  <button data-tab="profile" data-icon="user">Profile</button>
+</nav>
+
+<div id="navTop" hidden aria-live="polite"><div id="navDist"></div><div id="navText"></div></div>
+<div id="navBottom" hidden>
+  <b id="navStats">Waiting for GPS…</b>
+  <div class="muted">Keep this screen open. No voice guidance. Follow road signs.</div>
+  <div class="actions">
+    <button class="btn" id="navView">Route overview</button>
+    <button class="btn danger" id="navExit">Exit navigation</button>
+  </div>
+</div>
+
+<div id="pickBar" hidden><span>Tap the map to choose a point</span><button class="btn" id="pickCancel">Cancel</button></div>
+<div id="banner" hidden role="alert"></div>
+<div id="toast" hidden role="status"></div>
+<div id="overlay" class="overlay" hidden></div>
+<div id="dialog" hidden role="dialog" aria-modal="true"></div>
+
+<script>
+'use strict';
+/* ================= CONFIGURATION ================= */
+const CONFIG = {
+  GEOAPIFY_API_KEY: '',     // <-- PASTE YOUR GEOAPIFY KEY HERE
+  SATELLITE_TILE_URL: '',   // optional licensed raster URL containing {z}/{x}/{y}
+  SATELLITE_ATTRIBUTION: '',
+  TERRAIN_TILE_URL: '',     // optional licensed raster URL containing {z}/{x}/{y}
+  TERRAIN_ATTRIBUTION: '',
+  REPORT_ENDPOINT: ''       // optional HTTPS URL that accepts JSON reports
+};
+
+/* ================= HELPERS & STORAGE ================= */
+const $ = id => document.getElementById(id);
+const ICONS = {
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  close:'<path d="M6 6l12 12M18 6 6 18"/>',
+  locate:'<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>',
+  compass:'<path d="m12 3 4 9H8z" fill="#c8473b" stroke="#c8473b"/><path d="m12 21-4-9h8z"/>',
+  layers:'<path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5"/>',
+  full:'<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+  route:'<path d="m3 11 18-8-8 18-2-8z"/>',
+  chevron:'<path d="m6 9 6 6 6-6"/>',
+  explore:'<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  save:'<path d="M6 3h12v18l-6-4-6 4z"/>',
+  add:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>'
+};
+const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
+document.querySelectorAll('[data-icon]').forEach(e => e.insertAdjacentHTML('afterbegin', svg(e.dataset.icon)));
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const setText = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+
+// All external text is added as text nodes, never as HTML.
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...kids.flat().filter(c => c != null && c !== false));
+  return el;
+}
+const button = (text, onclick, cls = '') => h('button', { type: 'button', class: 'btn ' + cls, onclick }, text);
+const store = {
+  get(k, fallback) { try { const v = JSON.parse(localStorage.getItem('grove.' + k)); return v ?? fallback; } catch { return fallback; } },
+  set(k, v) { try { localStorage.setItem('grove.' + k, JSON.stringify(v)); return true; } catch { toast('Could not save on this device.'); return false; } },
+  del(k) { try { localStorage.removeItem('grove.' + k); } catch {} }
+};
+let toastTimer;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 3500);
+}
+function banner(msg, ...actions) {
+  $('banner').replaceChildren(h('div', null, msg), h('div', { class: 'actions' }, actions));
+  $('banner').hidden = false;
+}
+function dialog(title, text, okText, cancelText) {
+  return new Promise(resolve => {
+    const done = value => { $('dialog').hidden = true; resolve(value); };
+    const ok = button(okText, () => done(true), 'primary');
+    $('dialog').replaceChildren(h('div', null, h('h2', null, title), h('p', null, text),
+      h('div', { class: 'actions' }, cancelText && button(cancelText, () => done(false)), ok)));
+    $('dialog').hidden = false; ok.focus();
+  });
+}
+const fmtDist = m => m < 950 ? `${Math.max(0, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`;
+const fmtTime = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+const validLL = (lat, lon) => Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+function meters(a, b) { // a, b are [lon, lat]
+  const r = Math.PI / 180, dLat = (b[1] - a[1]) * r, dLon = (b[0] - a[0]) * r;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLon / 2) ** 2;
+  return 12742000 * Math.asin(Math.min(1, Math.sqrt(x)));
+}
+
+/* ================= GEOAPIFY API ================= */
+const apiKey = () => (store.get('key', '') || CONFIG.GEOAPIFY_API_KEY).trim();
+async function api(path, params, signal) {
+  if (!apiKey()) throw new Error('Add your Geoapify API key first.');
+  if (!navigator.onLine) throw new Error('You are offline.');
+  const ctl = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; ctl.abort(); }, 15000);
+  const abort = () => ctl.abort();
+  signal?.addEventListener('abort', abort);
+  try {
+    const res = await fetch(`https://api.geoapify.com/${path}?${new URLSearchParams({ ...params, apiKey: apiKey() })}`, { signal: ctl.signal });
+    if (res.status === 401 || res.status === 403) throw new Error('API key rejected. Check the key and its allowed websites.');
+    if (res.status === 429) throw new Error('API request limit reached. Try again later.');
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data) throw new Error(data?.message || `Service error (${res.status}).`);
+    return data;
+  } catch (e) {
+    if (timedOut) throw new Error('The connection is too slow. Please retry.');
+    if (e instanceof TypeError) throw new Error('Network error. Check your connection.');
+    throw e;
+  } finally { clearTimeout(timer); signal?.removeEventListener('abort', abort); }
+}
+function toPlace(f, fallbackName) {
+  const p = f?.properties || {};
+  const lat = Number(p.lat ?? f?.geometry?.coordinates?.[1]), lon = Number(p.lon ?? f?.geometry?.coordinates?.[0]);
+  if (!validLL(lat, lon)) return null;
+  const cat = p.category || p.categories?.[p.categories.length - 1] || p.result_type || '';
+  return { lat, lon, placeId: p.place_id || '', name: p.name || fallbackName || p.address_line1 || p.formatted || 'Unnamed place',
+    address: p.formatted || p.address_line2 || '', category: String(cat).replace(/[._]/g, ' ') };
+}
+const toPlaces = data => (data?.features || []).map(f => toPlace(f)).filter(Boolean);
+const samePlace = (a, b) => Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lon - b.lon) < 1e-5 && a.name === b.name;
+function remember(key, place) { store.set(key, [place, ...store.get(key, []).filter(p => !samePlace(p, place))].slice(0, 10)); }
+
+/* ================= MAP ================= */
+let map = null, styleReady = false, styleTimer;
+let userMarker = null, pinMarker = null, resultMarkers = [], routeMarkers = [], userPos = null, pickFn = null;
+const STYLES = { standard: ['Standard', 'osm-bright'], light: ['Light', 'positron'], streets: ['Liberty', 'osm-liberty'] };
+
+function styleFor(id) {
+  const raster = id === 'satellite' ? [CONFIG.SATELLITE_TILE_URL, CONFIG.SATELLITE_ATTRIBUTION]
+    : id === 'terrain' ? [CONFIG.TERRAIN_TILE_URL, CONFIG.TERRAIN_ATTRIBUTION] : null;
+  if (raster?.[0]) return { version: 8, sources: { r: { type: 'raster', tiles: [raster[0]], tileSize: 256, attribution: raster[1] } },
+    layers: [{ id: 'r', type: 'raster', source: 'r' }] };
+  return `https://maps.geoapify.com/v1/styles/${(STYLES[id] || STYLES.standard)[1]}/style.json?apiKey=${encodeURIComponent(apiKey())}`;
+}
+// Keeps vector maps sharp: drops stretched raster backdrops and strengthens place labels.
+function polishStyle() {
+  if (['satellite', 'terrain'].includes(store.get('style', 'standard'))) return;
+  for (const layer of map.getStyle().layers) {
+    if (layer.type === 'raster') map.removeLayer(layer.id);
+    else if (layer.type === 'symbol' && layer['source-layer'] === 'place') {
+      map.setPaintProperty(layer.id, 'text-halo-color', '#ffffff');
+      map.setPaintProperty(layer.id, 'text-halo-width', 1.5);
+    }
+  }
+}
+function watchStyle() {
+  clearTimeout(styleTimer);
+  styleTimer = setTimeout(() => { if (!styleReady) mapProblem('The map is taking too long to load.'); }, 15000);
+}
+function mapProblem(msg) {
+  banner(msg, button('Retry', () => location.reload(), 'primary'), button('Change API key', keyScreen));
+}
+function initMap() {
+  if (map || !apiKey()) return;
+  if (!window.maplibregl) return mapProblem('The map library could not be downloaded.');
+  try {
+    map = new maplibregl.Map({ container: 'map', style: styleFor(store.get('style', 'standard')), center: [78.96, 22.6],
+      zoom: 4, minZoom: 3, maxZoom: 19, attributionControl: false, fadeDuration: 150,
+      pixelRatio: Math.min(window.devicePixelRatio || 1, navigator.deviceMemory <= 4 ? 2 : 3),
+      cancelPendingTileRequestsWhileZooming: false });
+  } catch { return mapProblem('This browser could not start the map (WebGL is required).'); }
+  map.addControl(new maplibregl.AttributionControl({ compact: true,
+    customAttribution: 'Powered by <a href="https://www.geoapify.com/">Geoapify</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }), 'bottom-left');
+  watchStyle();
+  map.on('style.load', () => { styleReady = true; clearTimeout(styleTimer); $('banner').hidden = true; polishStyle(); drawRoute(); });
+  map.on('error', e => {
+    const s = e.error?.status;
+    if (s === 401 || s === 403) mapProblem('The map API key was rejected. Check the key and allowed websites.');
+    else if (!styleReady) mapProblem('The map could not load. Check your connection and API key.');
+  });
+  map.on('rotate', () => $('cCompass').firstElementChild.style.transform = `rotate(${-map.getBearing()}deg)`);
+  map.on('dragstart', () => { if (nav) setFollow(false); });
+  map.on('click', e => {
+    $('q').blur(); closeSuggest();
+    if (pickFn) { const fn = pickFn; endPick(); fn(e.lngLat.lat, e.lngLat.lng); }
+  });
+  map.on('contextmenu', e => { if (!nav && !pickFn) dropPin(e.lngLat.lat, e.lngLat.lng); }); // long press
+}
+function marker(lat, lon, cls = 'pin', color, onClick) {
+  const el = h('div', { class: cls });
+  if (color) el.style.setProperty('--pin', color);
+  if (onClick) el.addEventListener('click', e => { e.stopPropagation(); onClick(); });
+  return new maplibregl.Marker({ element: el, anchor: cls === 'pin' ? 'bottom' : 'center', offset: cls === 'pin' ? [0, -5] : [0, 0] })
+    .setLngLat([lon, lat]).addTo(map);
+}
+const clearResults = () => { resultMarkers.forEach(m => m.remove()); resultMarkers = []; document.querySelectorAll('.chip.on').forEach(c => c.classList.remove('on')); };
+const clearPin = () => { pinMarker?.remove(); pinMarker = null; };
+let markerFrame;
+function showUser(lat, lon) {
+  userPos = { lat, lon };
+  if (!map) return;
+  if (!userMarker) { userMarker = marker(lat, lon, 'dot'); return; }
+  cancelAnimationFrame(markerFrame);
+  const from = userMarker.getLngLat(), began = performance.now();
+  if (reducedMotion() || meters([from.lng, from.lat], [lon, lat]) > 200) return void userMarker.setLngLat([lon, lat]);
+  const step = now => {
+    const t = Math.max(0, Math.min(1, (now - began) / 700));
+    userMarker.setLngLat([from.lng + (lon - from.lng) * t, from.lat + (lat - from.lat) * t]);
+    if (t < 1) markerFrame = requestAnimationFrame(step);
+  };
+  markerFrame = requestAnimationFrame(step);
+}
+
+/* ================= LOCATION ================= */
+let asking = null;
+const DENIED = 'Location permission is blocked.';
+function deniedHelp() {
+  dialog('Location is blocked', 'In Chrome, tap the icon to the left of the web address, open Permissions, and allow Location. In other browsers, open the site settings. Also check that Location is turned on in your phone settings, then reload this page.', 'OK');
+}
+async function locationAllowed() {
+  if (!navigator.geolocation || !window.isSecureContext) throw new Error('Location needs a supported browser and HTTPS.');
+  let state;
+  try { state = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch {}
+  if (state === 'granted') return;
+  if (state === 'denied') { deniedHelp(); throw new Error(DENIED); }
+  if (!state && store.get('geoOk', false)) return;
+  asking ||= dialog('Use your location?', 'Grove Maps uses your location to show where you are and to navigate. It is sent to Geoapify when you request a route or nearby places. Your browser will ask you to confirm.', 'Continue', 'Not now')
+    .finally(() => asking = null);
+  if (!await asking) throw new Error('Location was not shared.');
+}
+const readPosition = precise => new Promise((resolve, reject) =>
+  navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: precise, timeout: 12000, maximumAge: 10000 }));
+async function getPosition() {
+  await locationAllowed();
+  let p;
+  try {
+    try { p = await readPosition(true); }
+    catch (e) { if (e.code !== 3) throw e; p = await readPosition(false); }
+  } catch (e) {
+    if (e.code === 1) { deniedHelp(); throw new Error(DENIED); }
+    throw new Error(e.code === 3 ? 'Location timed out. Try again near a window or outdoors.' : 'Your location is unavailable. Check that GPS is on.');
+  }
+  store.set('geoOk', true);
+  const { latitude: lat, longitude: lon, accuracy } = p.coords;
+  showUser(lat, lon);
+  return { lat, lon, accuracy };
+}
+
+function startPick(fn) { if (!map) return toast('The map is not ready.'); pickFn = fn; document.body.classList.add('picking'); $('pickBar').hidden = false; }
+function endPick() { pickFn = null; document.body.classList.remove('picking'); $('pickBar').hidden = true; }
+async function reversePlace(lat, lon) {
+  const found = toPlaces(await api('v1/geocode/reverse', { lat, lon, format: 'geojson' }))[0];
+  return { ...(found || { name: 'Selected point', address: '', category: '', placeId: '' }), lat, lon };
+}
+async function dropPin(lat, lon) {
+  try { openPlace(await reversePlace(lat, lon), false); }
+  catch (e) { toast(e.message); openPlace({ lat, lon, name: 'Dropped pin', address: '', category: '', placeId: '' }, false); }
+}
+
+/* ================= PANEL ================= */
+let sheetSeq = 0;
+function openSheet(title, ...nodes) {
+  sheetSeq++;
+  $('title').textContent = title;
+  $('body').replaceChildren(...nodes.flat().filter(Boolean));
+  $('body').scrollTop = 0;
+  $('sheet').hidden = false; $('sheet').classList.remove('min', 'tall', 'closing');
+  document.body.classList.add('has-sheet');
+  closeSuggest();
+  return sheetSeq;
+}
+function reset() { // clears the panel and temporary map overlays
+  sheetSeq++; endPick(); clearRoute(); clearResults(); clearPin();
+  $('sheet').hidden = true; $('sheet').classList.remove('closing');
+  document.body.classList.remove('has-sheet');
+}
+function setTab(name) { document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name)); }
+new ResizeObserver(() => document.documentElement.style.setProperty('--sheet-h', $('sheet').offsetHeight + 'px')).observe($('sheet'));
+new ResizeObserver(() => {
+  const height = $('navBottom').offsetHeight;
+  if (height) document.body.style.setProperty('--nav', height + 16 + 'px');
+  else document.body.style.removeProperty('--nav');
+}).observe($('navBottom'));
+
+const placeRow = (p, onclick, extra) => h('button', { type: 'button', class: 'row', onclick },
+  h('span', { class: 'grow' }, h('b', null, p.name), h('span', { class: 'muted' }, [extra, p.address].filter(Boolean).join(' · '))));
+
+/* ================= SEARCH ================= */
+const cache = new Map();
+function autocomplete(input, list, onPick, emptyItems) {
+  let timer, ctl, first = null, seq = 0;
+  const show = nodes => { list.replaceChildren(...nodes); list.hidden = !nodes.length; if (input === $('q')) $('top').classList.toggle('searching', !list.hidden); };
+  const results = places => {
+    first = places[0] || null;
+    show(places.length ? places.map(p => placeRow(p, () => onPick(p))) : [h('div', { class: 'row muted' }, 'No results found.')]);
+  };
+  const run = () => {
+    clearTimeout(timer); ctl?.abort(); first = null;
+    // A pre-filled value (such as "Current location") is not a search query.
+    const text = input.value === input.defaultValue ? '' : input.value.trim(), mine = ++seq;
+    if (!text) return show(emptyItems ? emptyItems(onPick) : []);
+    if (text.length < 3) return show([h('div', { class: 'row muted' }, 'Type at least 3 characters.')]);
+    timer = setTimeout(async () => {
+      const c = map?.getCenter();
+      const key = text.toLowerCase() + (c ? `|${c.lat.toFixed(1)},${c.lng.toFixed(1)}` : '');
+      if (cache.has(key)) return results(cache.get(key));
+      show([h('div', { class: 'row muted' }, 'Searching…')]);
+      ctl = new AbortController();
+      try {
+        const params = { text, filter: 'countrycode:in', limit: 7, format: 'geojson' };
+        if (c) params.bias = `proximity:${c.lng},${c.lat}`;
+        const places = toPlaces(await api('v1/geocode/autocomplete', params, ctl.signal));
+        if (mine !== seq) return;
+        if (cache.size > 40) cache.delete(cache.keys().next().value);
+        cache.set(key, places); results(places);
+      } catch (e) { if (mine === seq) show([h('div', { class: 'row muted' }, e.message)]); }
+    }, 350);
+  };
+  input.addEventListener('input', run);
+  input.addEventListener('focus', run);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (first) onPick(first); } });
+}
+function closeSuggest() { $('suggest').hidden = true; $('top').classList.remove('searching'); }
+function recentItems(onPick) {
+  const items = store.get('searches', []);
+  return items.length ? [...items.map(p => placeRow(p, () => onPick(p), 'Recent')),
+    button('Clear search history', () => { store.del('searches'); closeSuggest(); toast('Search history cleared.'); }, 'danger')] : [];
+}
+autocomplete($('q'), $('suggest'), p => {
+  $('q').value = p.name; $('qClear').hidden = false; $('q').blur();
+  remember('searches', p); clearResults(); openPlace(p);
+}, recentItems);
+$('q').addEventListener('input', () => $('qClear').hidden = !$('q').value);
+$('qClear').onclick = () => { $('q').value = ''; $('qClear').hidden = true; reset(); closeSuggest(); $('q').focus(); };
+document.addEventListener('pointerdown', e => { if (!$('top').contains(e.target)) closeSuggest(); });
+
+/* ================= PLACE DETAILS ================= */
+async function openPlace(p, move = true) {
+  clearRoute(); clearPin(); setTab('explore');
+  if (map) {
+    pinMarker = marker(p.lat, p.lon);
+    if (move) map.flyTo({ center: [p.lon, p.lat], zoom: Math.max(map.getZoom(), 15), offset: [0, matchMedia('(orientation:portrait)').matches ? -innerHeight * .15 : 0], duration: 900 });
+  }
+  const isSaved = () => store.get('saved', []).some(x => samePlace(x, p));
+  const saveBtn = button(isSaved() ? 'Unsave' : 'Save', () => {
+    const rest = store.get('saved', []).filter(x => !samePlace(x, p));
+    if (store.set('saved', isSaved() ? rest : [p, ...rest])) saveBtn.textContent = isSaved() ? 'Unsave' : 'Save';
+  });
+  const extra = h('div');
+  const seq = openSheet(p.name,
+    h('div', null, p.address || 'No address available'),
+    h('div', { class: 'muted' }, [p.category, `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`].filter(Boolean).join(' · ')),
+    h('div', { class: 'actions' },
+      button('Directions', () => openRoute(p), 'primary'),
+      saveBtn, button('Share', () => share(p.name, `${p.name}\n${p.address}`, osmLink(p))),
+      button('Report a problem', () => { setTab('contribute'); contributePanel(p); })),
+    extra);
+  if (!p.placeId) return;
+  try {
+    const data = await api('v2/place-details', { id: p.placeId, features: 'details' });
+    if (seq !== sheetSeq) return;
+    const d = (data.features || []).find(f => f.properties?.feature_type === 'details')?.properties || {};
+    const info = [];
+    if (d.opening_hours) info.push(h('div', { class: 'row' }, 'Opening hours: ' + d.opening_hours));
+    if (d.contact?.phone) info.push(h('a', { class: 'row', href: 'tel:' + String(d.contact.phone).split(';')[0].replace(/[^\d+]/g, '') }, 'Phone: ' + d.contact.phone));
+    if (/^https?:\/\//i.test(d.website || '')) info.push(h('a', { class: 'row', href: d.website, target: '_blank', rel: 'noopener noreferrer' }, 'Visit website'));
+    extra.replaceChildren(...info);
+  } catch { if (seq === sheetSeq) extra.replaceChildren(h('div', { class: 'muted' }, 'Extra details are unavailable right now.')); }
+}
+const osmLink = p => `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=17/${p.lat}/${p.lon}`;
+async function share(title, text, url) {
+  try {
+    if (navigator.share) await navigator.share({ title, text, url });
+    else { await navigator.clipboard.writeText(`${text}\n${url || ''}`); toast('Copied to clipboard.'); }
+  } catch (e) { if (e.name !== 'AbortError') toast('Sharing is not available.'); }
+}
+
+/* ================= NEARBY ================= */
+const CATS = [
+  ['Restaurants', 'catering.restaurant'], ['Hotels', 'accommodation.hotel'], ['Petrol', 'service.vehicle.fuel'],
+  ['Hospitals', 'healthcare.hospital'], ['Cafés', 'catering.cafe'], ['ATMs', 'service.financial.atm'],
+  ['Shopping', 'commercial.shopping_mall,commercial.supermarket,commercial.marketplace'], ['Attractions', 'tourism.attraction,tourism.sights']
+];
+CATS.forEach(([label, cat]) => $('chips').append(h('button', { type: 'button', class: 'chip', 'data-cat': cat, onclick: () => nearby(label, cat) }, label)));
+
+async function nearby(label, cat) {
+  if (!map) return toast('The map is not ready.');
+  reset(); setTab('explore');
+  document.querySelector(`.chip[data-cat="${cat}"]`).classList.add('on');
+  const seq = openSheet(label + ' nearby', h('div', { class: 'muted' }, 'Searching…'));
+  try {
+    let c = map.getCenter();
+    let origin = { lat: c.lat, lon: c.lng }, from = 'map centre';
+    if (map.getZoom() < 9) {
+      try { origin = await getPosition(); from = 'you'; }
+      catch (e) { throw new Error(e.message + ' Or zoom in to an area and tap the category again.'); }
+      if (seq !== sheetSeq) return;
+      map.easeTo({ center: [origin.lon, origin.lat], zoom: 13, duration: 900 });
+    }
+    const near = `${origin.lon},${origin.lat}`;
+    const data = await api('v2/places', { categories: cat, filter: `circle:${near},5000`, bias: `proximity:${near}`, limit: 30 });
+    if (seq !== sheetSeq) return;
+    const places = (data.features || []).map(f => toPlace(f, f.properties?.name || `Unnamed (${label})`)).filter(Boolean);
+    if (!places.length) return $('body').replaceChildren(h('div', { class: 'note' }, 'No places found within 5 km in the map data. Try another area.'));
+    resultMarkers = places.map(p => marker(p.lat, p.lon, 'pin', null, () => openPlace(p)));
+    $('body').replaceChildren(h('div', { class: 'muted' }, `${places.length} results within 5 km of ${from}. Straight-line distances.`),
+      ...places.map(p => placeRow(p, () => openPlace(p), fmtDist(meters([origin.lon, origin.lat], [p.lon, p.lat])))));
+  } catch (e) { if (seq === sheetSeq) $('body').replaceChildren(h('div', { class: 'note' }, e.message), button('Retry', () => nearby(label, cat))); }
+}
+
+/* ================= ROUTING ================= */
+const route = { start: { current: true }, dest: null, mode: 'drive', options: [], sel: 0, req: 0, out: null };
+const TYPES = [['balanced', 'Balanced'], ['short', 'Shortest'], ['less_maneuvers', 'Fewer turns']];
+let routeFrame;
+
+function clearRoute() {
+  route.req++; route.options = []; route.sel = 0;
+  routeMarkers.forEach(m => m.remove()); routeMarkers = [];
+  document.body.classList.remove('routing');
+  drawRoute();
+}
+const gradient = t => ['step', ['line-progress'], '#14804a', t, t < 1 ? 'rgba(20,128,74,0)' : '#14804a'];
+function drawRoute(animate) {
+  cancelAnimationFrame(routeFrame);
+  if (!map || !styleReady) return;
+  const r = route.options[route.sel];
+  const data = { type: 'FeatureCollection', features: r ? r.lines.map(line => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } })) : [] };
+  const src = map.getSource('route');
+  if (src) src.setData(data);
+  else if (r) {
+    map.addSource('route', { type: 'geojson', data, lineMetrics: true });
+    const layout = { 'line-cap': 'round', 'line-join': 'round' };
+    map.addLayer({ id: 'route-case', type: 'line', source: 'route', layout, paint: { 'line-color': '#fff', 'line-width': 10 } });
+    map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout, paint: { 'line-width': 6, 'line-gradient': gradient(1) } });
+  }
+  if (!r) return;
+  if (!animate || reducedMotion()) return void map.setPaintProperty('route-line', 'line-gradient', gradient(1));
+  const began = performance.now();
+  const step = now => {
+    if (!map.getLayer('route-line')) return;
+    const t = Math.max(.001, Math.min(1, (now - began) / 700));
+    map.setPaintProperty('route-line', 'line-gradient', gradient(t));
+    if (t < 1) routeFrame = requestAnimationFrame(step);
+  };
+  step(began);
+}
+function fitRoute() {
+  const r = route.options[route.sel];
+  if (!map || !r) return;
+  const b = new maplibregl.LngLatBounds();
+  r.coords.forEach(c => b.extend(c));
+  const wide = matchMedia('(min-width:760px),(orientation:landscape) and (max-height:600px)').matches;
+  const padding = nav ? { top: wide ? 40 : 130, bottom: wide ? 40 : 170, left: wide ? 390 : 35, right: 65 }
+    : wide ? { top: 40, bottom: 80, left: 400, right: 70 }
+    : { top: 40, bottom: Math.min($('sheet').offsetHeight + 80, innerHeight * .65), left: 35, right: 65 };
+  map.fitBounds(b, { padding, maxZoom: 16, bearing: 0, pitch: 0, duration: 900 });
+}
+function parseRoute(data, label) {
+  const f = data?.features?.[0], g = f?.geometry;
+  const lines = g?.type === 'LineString' ? [g.coordinates] : g?.type === 'MultiLineString' ? g.coordinates : null;
+  if (!lines?.length || !lines.every(l => Array.isArray(l) && l.length > 1 && l.every(c => validLL(c?.[1], c?.[0])))) return null;
+  const { distance, time, legs = [] } = f.properties || {};
+  if (!Number.isFinite(distance) || !Number.isFinite(time)) return null;
+  const coords = [], offsets = [];
+  lines.forEach(l => { offsets.push(coords.length); l.forEach(c => coords.push(c)); });
+  const cum = [0];
+  for (let i = 1; i < coords.length; i++) cum.push(cum[i - 1] + meters(coords[i - 1], coords[i]));
+  const steps = [];
+  legs.forEach((leg, i) => (leg.steps || []).forEach(s => {
+    if (Number.isInteger(s.from_index)) steps.push({ at: Math.min((offsets[i] || 0) + s.from_index, coords.length - 1), text: s.instruction?.text || 'Continue' });
+  }));
+  return { label, lines, coords, cum, steps, distance, time };
+}
+const fetchRoute = async (from, to, mode, type, label) => {
+  const r = parseRoute(await api('v1/routing', { waypoints: `${from.lat},${from.lon}|${to.lat},${to.lon}`, mode, type, details: 'instruction_details' }), label);
+  if (!r) throw new Error('No usable route was returned.');
+  return r;
+};
+
+function openRoute(dest) {
+  reset(); setTab('explore');
+  route.dest = dest || null;
+  renderRoute();
+}
+function renderRoute() {
+  clearRoute();
+  const field = (which, label) => {
+    const value = route[which];
+    const input = h('input', { class: 'field', type: 'search', autocomplete: 'off', 'aria-label': label,
+      placeholder: which === 'start' ? 'Search for a starting address' : 'Search for a destination',
+      value: value ? (value.current ? 'Current location' : value.name) : '' });
+    const list = h('div', { hidden: true });
+    autocomplete(input, list, p => { route[which] = p; renderRoute(); }, which === 'dest'
+      ? pick => store.get('dests', []).map(p => placeRow(p, () => pick(p), 'Recent')) : null);
+    input.addEventListener('focus', () => { input.select(); $('sheet').classList.add('tall'); });
+    return [h('label', null, label), input, list];
+  };
+  const pickBtn = which => button('Select on map', () => startPick(async (lat, lon) => {
+    const seq = sheetSeq;
+    let p; try { p = await reversePlace(lat, lon); } catch { p = { lat, lon, name: 'Point on map', address: '', category: '', placeId: '' }; }
+    if (seq !== sheetSeq) return;
+    route[which] = p; renderRoute();
+  }));
+  route.out = h('div');
+  openSheet('Directions',
+    field('start', 'STARTING POINT'),
+    h('div', { class: 'seg' }, button('Current location', () => { route.start = { current: true }; renderRoute(); }), pickBtn('start')),
+    field('dest', 'DESTINATION'),
+    h('div', { class: 'seg' }, pickBtn('dest'), button('Swap', () => {
+      if (!route.dest || route.start?.current) return toast('Choose two searched or map points to swap.');
+      [route.start, route.dest] = [route.dest, route.start]; renderRoute();
+    })),
+    h('div', { class: 'seg' }, [['drive', 'Driving'], ['walk', 'Walking'], ['bicycle', 'Cycling']].map(([m, t]) =>
+      h('button', { type: 'button', class: 'chip' + (route.mode === m ? ' on' : ''), onclick: () => { route.mode = m; renderRoute(); } }, t))),
+    route.out);
+  document.body.classList.add('routing');
+  computeRoute();
+}
+async function computeRoute() {
+  const { start, dest, mode, out } = route;
+  if (!start || !dest) return out.replaceChildren(h('div', { class: 'muted' }, 'Choose a starting point and a destination.'));
+  const id = ++route.req;
+  out.replaceChildren(h('div', { class: 'note' }, 'Finding routes…'));
+  try {
+    const from = start.current ? await getPosition() : start;
+    if (id !== route.req) return;
+    if (meters([from.lon, from.lat], [dest.lon, dest.lat]) < 15) throw new Error('The start and destination are the same place.');
+    const found = await Promise.allSettled(TYPES.map(([type, label]) => fetchRoute(from, dest, mode, type, label).then(r => ({ ...r, type }))));
+    if (id !== route.req) return;
+    const seen = new Set();
+    route.options = found.filter(x => x.status === 'fulfilled').map(x => x.value).filter(r => {
+      const k = `${Math.round(r.distance)}|${Math.round(r.time)}`;
+      return seen.has(k) ? false : seen.add(k);
+    });
+    if (!route.options.length) throw found[0].reason;
+    route.sel = 0;
+    remember('dests', dest);
+    if (map) routeMarkers = [marker(from.lat, from.lon, 'pin', '#1976e8'), marker(dest.lat, dest.lon, 'pin', '#c8473b')];
+    $('sheet').classList.remove('tall');
+    showRoutes();
+    out.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    drawRoute(true); requestAnimationFrame(fitRoute);
+  } catch (e) {
+    if (id === route.req) out.replaceChildren(h('div', { class: 'note' }, e.message), button('Retry', computeRoute));
+  }
+}
+function showRoutes() {
+  const r = route.options[route.sel];
+  if (!r) return;
+  route.out.replaceChildren(
+    route.start.current ? button('START', startNav, 'primary start')
+      : button('Navigate from my location instead', () => { route.start = { current: true }; renderRoute(); }),
+    ...route.options.map((o, i) => h('button', { type: 'button', class: 'card' + (i === route.sel ? ' on' : ''),
+      onclick: () => { route.sel = i; showRoutes(); drawRoute(true); fitRoute(); } },
+      h('b', null, `${fmtTime(o.time)} · ${fmtDist(o.distance)}`), h('div', { class: 'muted' }, o.label))),
+    h('div', { class: 'actions' }, button('Route overview', fitRoute)),
+    h('div', { class: 'muted' }, 'Times are estimates and do not include live traffic.'),
+    h('details', null, h('summary', null, 'Step-by-step directions'), r.steps.map(s => h('div', { class: 'row' }, s.text))));
+}
+
+/* ================= LIVE NAVIGATION ================= */
+let nav = null, navStarting = false;
+async function startNav() {
+  if (!map || !route.options[route.sel]) return toast('No route to navigate.');
+  if (nav || navStarting) return;
+  const id = route.req;
+  navStarting = true;
+  try { await locationAllowed(); }
+  catch (e) { return toast(e.message); }
+  finally { navStarting = false; }
+  if (id !== route.req || nav) return;
+  nav = { idx: 0, off: 0, rerouted: 0, follow: true, busy: false, wake: null };
+  document.body.classList.add('navigating');
+  $('navTop').hidden = $('navBottom').hidden = false;
+  setText('navDist', ''); setText('navText', 'Waiting for GPS…'); setText('navStats', 'Waiting for GPS…');
+  drawRoute();
+  setFollow(true); wakeLock();
+  nav.watch = navigator.geolocation.watchPosition(onFix, e => {
+    setText('navDist', '');
+    setText('navText', e.code === 1 ? 'Location permission is blocked' : 'GPS signal lost. Waiting…');
+    if (e.code === 1) deniedHelp();
+  }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+}
+async function wakeLock() {
+  const session = nav;
+  try {
+    const lock = await navigator.wakeLock?.request('screen');
+    if (nav === session && nav) nav.wake = lock; else lock?.release();
+  } catch {}
+}
+function project(r, pos, lo, hi) { // nearest point on the route between segments lo..hi
+  const k = Math.cos(pos[1] * Math.PI / 180);
+  let best = { d: Infinity, i: lo, along: 0 };
+  for (let i = Math.max(0, lo); i < Math.min(r.coords.length - 1, hi); i++) {
+    const a = r.coords[i], b = r.coords[i + 1];
+    const dx = (b[0] - a[0]) * k, dy = b[1] - a[1], len = dx * dx + dy * dy;
+    const t = len ? Math.max(0, Math.min(1, (((pos[0] - a[0]) * k) * dx + (pos[1] - a[1]) * dy) / len)) : 0;
+    const d = meters(pos, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    if (d < best.d) best = { d, i, along: r.cum[i] + (r.cum[i + 1] - r.cum[i]) * t };
+  }
+  return best;
+}
+function onFix(p) {
+  if (!nav) return;
+  const { latitude: lat, longitude: lon, accuracy, heading, speed } = p.coords;
+  const r = route.options[route.sel], pos = [lon, lat];
+  showUser(lat, lon);
+  if (accuracy > 100) { setText('navText', `Weak GPS signal (±${Math.round(accuracy)} m)`); setText('navDist', ''); return; }
+  let hit = project(r, pos, nav.idx - 15, nav.idx + 150);
+  if (hit.d > 60) hit = project(r, pos, 0, r.coords.length);
+  if (nav.follow) {
+    const a = r.coords[hit.i], b = r.coords[hit.i + 1];
+    const course = Math.atan2((b[0] - a[0]) * Math.cos(lat * Math.PI / 180), b[1] - a[1]) * 180 / Math.PI;
+    map.easeTo({ center: pos, zoom: 17, pitch: 45, bearing: speed > 1 && Number.isFinite(heading) ? heading : course, duration: 700 });
+  }
+  if (hit.d > Math.max(50, accuracy * 1.5)) {
+    setText('navDist', ''); setText('navText', 'You are off the route');
+    if (++nav.off >= 3 && !nav.busy && Date.now() - nav.rerouted > 20000) reroute({ lat, lon });
+    return;
+  }
+  nav.off = 0; nav.idx = hit.i;
+  const total = r.cum[r.cum.length - 1], left = Math.max(0, total - hit.along), end = r.coords[r.coords.length - 1];
+  if (left < 40 && meters(pos, end) < 40) {
+    navigator.geolocation.clearWatch(nav.watch);
+    setText('navDist', 'Arrived'); setText('navText', 'You are near your destination.');
+    setText('navStats', 'Navigation complete'); return;
+  }
+  const next = r.steps.find(s => r.cum[s.at] > hit.along + 8);
+  setText('navDist', 'In ' + fmtDist(next ? r.cum[next.at] - hit.along : left));
+  setText('navText', next ? next.text : 'Arrive at your destination');
+  const secs = total ? r.time * left / total : 0;
+  const eta = new Date(Date.now() + secs * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  setText('navStats', `${fmtDist(left)} left · ${fmtTime(secs)} · Arrive ${eta}`);
+}
+async function reroute(from) {
+  const session = nav, old = route.options[route.sel];
+  session.busy = true; session.rerouted = Date.now();
+  setText('navText', 'Rerouting…');
+  try {
+    const r = await fetchRoute(from, route.dest, route.mode, old.type, old.label);
+    if (nav !== session) return;
+    route.options = [{ ...r, type: old.type }]; route.sel = 0; session.idx = 0; session.off = 0;
+    drawRoute();
+  } catch (e) { if (nav === session) setText('navText', 'Could not reroute: ' + e.message); }
+  finally { session.busy = false; }
+}
+function setFollow(on) { if (nav) { nav.follow = on; setText('navView', on ? 'Route overview' : 'Re-centre'); } }
+$('navView').onclick = () => {
+  if (!nav) return;
+  if (nav.follow) { setFollow(false); fitRoute(); }
+  else { setFollow(true); if (userPos) map.easeTo({ center: [userPos.lon, userPos.lat], zoom: 17, pitch: 45, duration: 700 }); }
+};
+$('navExit').onclick = () => {
+  if (!nav) return;
+  navigator.geolocation.clearWatch(nav.watch);
+  nav.wake?.release().catch(() => {});
+  nav = null;
+  document.body.classList.remove('navigating');
+  $('navTop').hidden = $('navBottom').hidden = true;
+  showRoutes(); requestAnimationFrame(fitRoute);
+};
+document.addEventListener('visibilitychange', () => { if (nav && !document.hidden) wakeLock(); });
+
+/* ================= TABS ================= */
+function explorePanel() {
+  const dests = store.get('dests', []);
+  openSheet('Explore nearby',
+    h('div', { class: 'seg' }, CATS.map(([l, c]) => h('button', { type: 'button', class: 'chip', onclick: () => nearby(l, c) }, l))),
+    button('Plan a route', () => openRoute(), 'primary'),
+    h('h3', null, 'Recent destinations'),
+    dests.length ? dests.map(p => placeRow(p, () => openPlace(p))) : h('div', { class: 'muted' }, 'None yet.'),
+    h('div', { class: 'muted' }, 'Tip: long-press the map to drop a pin.'));
+}
+function savedPanel() {
+  const list = store.get('saved', []), searches = store.get('searches', []), dests = store.get('dests', []);
+  openSheet('Saved',
+    list.length ? list.map(p => h('div', { class: 'row' }, placeRow(p, () => openPlace(p)),
+      button('Remove', () => { store.set('saved', store.get('saved', []).filter(x => !samePlace(x, p))); savedPanel(); }, 'danger')))
+      : h('div', { class: 'muted' }, 'No saved places yet. Search for a place and tap Save.'),
+    h('h3', null, 'Recent searches'), searches.length ? searches.map(p => placeRow(p, () => openPlace(p))) : h('div', { class: 'muted' }, 'None.'),
+    h('h3', null, 'Recent destinations'), dests.length ? dests.map(p => placeRow(p, () => openRoute(p))) : h('div', { class: 'muted' }, 'None.'),
+    h('div', { class: 'actions' }, button('Clear history', () => { store.del('searches'); store.del('dests'); savedPanel(); }, 'danger')));
+}
+const KINDS = ['Incorrect place information', 'Missing place suggestion', 'Road issue', 'Possible closure or obstacle'];
+function contributePanel(place, draft = {}) {
+  const c = map?.getCenter();
+  const at = draft.at || (place ? { lat: place.lat, lon: place.lon } : c ? { lat: c.lat, lon: c.lng } : null);
+  const kind = h('select', { class: 'field' }, KINDS.map(k => h('option', null, k)));
+  if (draft.kind) kind.value = draft.kind;
+  const name = h('input', { class: 'field', maxlength: 100, value: draft.name ?? place?.name ?? '' });
+  const details = h('textarea', { class: 'field', rows: 3, maxlength: 600 });
+  details.value = draft.details || '';
+  const send = button(CONFIG.REPORT_ENDPOINT ? 'Submit report' : 'Save report on this device', async () => {
+    if (details.value.trim().length < 10) return toast('Please describe the issue (at least 10 characters).');
+    if (!at) return toast('Choose a location first.');
+    const report = { id: Date.now(), kind: kind.value, name: name.value.trim(), details: details.value.trim(), lat: at.lat, lon: at.lon, sent: false };
+    send.disabled = true;
+    if (CONFIG.REPORT_ENDPOINT) {
+      try {
+        const res = await fetch(CONFIG.REPORT_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report) });
+        if (!res.ok) throw new Error();
+        report.sent = true;
+      } catch { toast('Submission failed. Saved on this device.'); }
+    }
+    if (store.set('reports', [report, ...store.get('reports', [])].slice(0, 50))) contributePanel();
+    else send.disabled = false;
+  }, 'primary');
+  openSheet('Contribute',
+    h('div', { class: 'note' }, 'Reports are unverified and do not change the map or routes.' + (CONFIG.REPORT_ENDPOINT ? '' : ' No report server is set up, so reports stay on this device. To tell map editors, use “Send as OpenStreetMap note”.')),
+    h('label', null, 'TYPE'), kind, h('label', null, 'PLACE OR ROAD NAME'), name, h('label', null, 'WHAT SHOULD WE KNOW?'), details,
+    h('label', null, 'LOCATION'), h('div', { class: 'muted' }, at ? `${at.lat.toFixed(5)}, ${at.lon.toFixed(5)}` : 'Not selected'),
+    h('div', { class: 'actions' }, button('Choose on map', () => {
+      const keep = { kind: kind.value, name: name.value, details: details.value };
+      startPick((lat, lon) => contributePanel(null, { ...keep, at: { lat, lon } }));
+    }), send),
+    h('h3', null, 'Your reports'),
+    store.get('reports', []).map(r => h('div', { class: 'card' },
+      h('b', null, r.kind), h('div', null, [r.name, r.details].filter(Boolean).join(': ')),
+      h('div', { class: 'muted' }, `Community report · Unverified · ${r.sent ? 'Submitted' : 'On this device only'}`),
+      h('div', { class: 'actions' },
+        button('Share', () => share(r.kind, `UNVERIFIED report: ${r.kind}\n${r.name}\n${r.details}`, osmLink(r))),
+        h('a', { class: 'btn', target: '_blank', rel: 'noopener noreferrer', href: `https://www.openstreetmap.org/note/new#map=18/${r.lat}/${r.lon}`,
+          onclick: () => navigator.clipboard?.writeText(`${r.kind}: ${r.name} ${r.details}`).then(() => toast('Report text copied. Paste it into the note.')).catch(() => {}) }, 'Send as OpenStreetMap note'),
+        button('Delete', () => { store.set('reports', store.get('reports', []).filter(x => x.id !== r.id)); contributePanel(); }, 'danger')))));
+  $('sheet').classList.add('tall');
+}
+function profilePanel() {
+  const p = store.get('profile', {});
+  const name = h('input', { class: 'field', value: p.name || '', maxlength: 50 });
+  const phone = h('input', { class: 'field', type: 'tel', value: p.phone || '', maxlength: 18 });
+  openSheet('Profile',
+    h('label', null, 'NAME'), name, h('label', null, 'PHONE (NOT VERIFIED)'), phone,
+    h('div', { class: 'actions' }, button('Save changes', () => {
+      if (!name.value.trim() || !validPhone(phone.value)) return toast('Enter a name and a valid phone number.');
+      if (store.set('profile', { name: name.value.trim(), phone: phone.value.trim() })) { avatar(); toast('Profile updated.'); }
+    }, 'primary'), button('Change API key', keyScreen),
+    button('Delete my data', () => {
+      if (!confirm('Delete your profile, saved places, history and reports from this device?')) return;
+      ['profile', 'saved', 'searches', 'dests', 'reports', 'geoOk'].forEach(k => store.del(k)); location.reload();
+    }, 'danger')),
+    h('h3', null, 'About'),
+    h('b', null, 'GROVE MAPS'), h('div', null, 'Find your way. Discover more.'), h('div', { class: 'muted' }, 'Made by Vaishnav Gupta'),
+    h('div', { class: 'muted' }, 'Profile data stays on this device. Searches, locations and routes are sent to Geoapify to provide map services.'));
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  const t = b.dataset.tab;
+  reset(); setTab(t);
+  ({ explore: explorePanel, saved: savedPanel, contribute: () => contributePanel(), profile: profilePanel })[t]();
+});
+
+/* ================= CONTROLS ================= */
+function layersPanel() {
+  reset();
+  const current = store.get('style', 'standard');
+  const option = (id, label, ok = true) => h('button', { type: 'button', class: 'card' + (id === current ? ' on' : ''), disabled: !ok, onclick: () => {
+    if (!map) return toast('The map is not ready.');
+    if (id === store.get('style', 'standard')) return;
+    store.set('style', id); styleReady = false; watchStyle();
+    map.setStyle(styleFor(id), { diff: false }); layersPanel();
+  } }, label + (ok ? '' : ' (unavailable: no tile source configured)'));
+  openSheet('Map layers', Object.entries(STYLES).map(([id, [label]]) => option(id, label)),
+    option('satellite', 'Satellite', !!CONFIG.SATELLITE_TILE_URL), option('terrain', 'Terrain', !!CONFIG.TERRAIN_TILE_URL));
+}
+$('cIn').onclick = () => map?.zoomIn();
+$('cOut').onclick = () => map?.zoomOut();
+$('cCompass').onclick = () => { setFollow(false); map?.easeTo({ bearing: 0, pitch: 0 }); };
+$('cLayers').onclick = () => { if (nav) return toast('Exit navigation to change layers.'); layersPanel(); };
+$('cDir').onclick = () => openRoute(route.dest);
+$('cLocate').onclick = async () => {
+  $('cLocate').disabled = true;
+  try {
+    const p = await getPosition();
+    if (nav) setFollow(true);
+    map?.flyTo({ center: [p.lon, p.lat], zoom: 16, duration: 1200 });
+    toast(`Location accurate to about ${Math.round(p.accuracy)} m`);
+  } catch (e) { toast(e.message); }
+  finally { $('cLocate').disabled = false; }
+};
+if (!document.documentElement.requestFullscreen) $('cFull').remove();
+else $('cFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('Full screen is not available.'));
+$('sClose').onclick = () => {
+  const seq = sheetSeq;
+  $('sheet').classList.add('closing');
+  setTimeout(() => { if (seq === sheetSeq) { reset(); setTab('explore'); } }, 180);
+};
+$('sMin').onclick = () => $('sheet').classList.toggle('min');
+$('pickCancel').onclick = endPick;
+$('avatar').onclick = () => { reset(); setTab('profile'); profilePanel(); };
+addEventListener('offline', () => toast('You are offline. Search and routing need internet.'));
+addEventListener('online', () => toast('Back online.'));
+
+/* ================= ONBOARDING & KEY SETUP ================= */
+const validPhone = v => /^\+?[\d\s-]+$/.test(v.trim()) && /^\d{10,15}$/.test(v.replace(/\D/g, ''));
+function avatar() { $('avatar').textContent = (store.get('profile', {}).name || 'G').trim().charAt(0).toUpperCase(); }
+function overlay(node) { $('overlay').replaceChildren(node); $('overlay').hidden = false; }
+function formStep(title, text, attrs, check, error, done, buttonText = 'Continue') {
+  const input = h('input', { class: 'field', required: true, ...attrs });
+  overlay(h('form', { novalidate: true, onsubmit: e => {
+    e.preventDefault();
+    if (!check(input.value)) return toast(error);
+    done(input.value.trim());
+  } }, h('h1', null, title), h('p', { class: 'muted' }, text), h('label', null, attrs['aria-label'].toUpperCase()), input,
+    h('button', { class: 'btn primary', type: 'submit' }, buttonText)));
+  input.focus();
+}
+function onboarding() {
+  formStep('Welcome to Grove Maps', 'Find your way. Discover more.', { 'aria-label': 'Your name', autocomplete: 'name', maxlength: 50 },
+    v => v.trim().length > 0, 'Please enter your name.', name =>
+    formStep('Your phone number', 'Saved only on this device. No SMS is sent and the number is not verified.',
+      { 'aria-label': 'Phone number', type: 'tel', autocomplete: 'tel', maxlength: 18 }, validPhone, 'Enter 10 to 15 digits.', phone => {
+        store.set('profile', { name, phone }); avatar();
+        const tick = h('div', { class: 'box' });
+        tick.innerHTML = '<svg class="tick" viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="m15 27 8 8 15-17"/></svg><h1 style="text-align:center">You\'re all set!</h1>';
+        overlay(tick);
+        setTimeout(enterMap, 1800);
+      }));
+}
+function keyScreen() {
+  $('banner').hidden = true;
+  formStep('Connect the map', 'Enter your Geoapify API key. It is stored in this browser.', { 'aria-label': 'API key', autocomplete: 'off', value: apiKey() },
+    v => /^[A-Za-z0-9]{16,}$/.test(v.trim()), 'That does not look like a Geoapify key.', v => { store.set('key', v); location.reload(); }, 'Save and load map');
+}
+function enterMap() {
+  $('overlay').hidden = true;
+  if (!apiKey()) return keyScreen();
+  initMap();
+}
+avatar();
+if (store.get('profile', null)) enterMap(); else { initMap(); onboarding(); }
+</script>
+</body>
+</html>
